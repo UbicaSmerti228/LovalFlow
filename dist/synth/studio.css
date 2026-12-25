@@ -152,3 +152,26 @@ textarea{width:100%;resize:vertical;line-height:1.5;min-height:74px}.lyrics-sect
  .center .audio-strip .timeline-head{position:static;width:auto;height:auto;visibility:visible;padding:0 7px;min-height:16px;display:none}
 }
 @media(min-width:345px) and (max-width:360px) and (orientation:portrait){.track-name b{display:inline}}
+/* Advanced touch tools, restrained editor surfaces. */
+#pitchLayer{position:absolute;left:var(--key);top:25px;z-index:2;pointer-events:none;overflow:visible}
+#pitchLayer path{fill:none;stroke:#e9ffff;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;opacity:.92}
+#notes .n .curve{display:none}.roll[data-tool=pitch] .n{cursor:crosshair;touch-action:none}.roll[data-tool=draw] #notes{cursor:crosshair;touch-action:none}.roll[data-tool=multi] .n{cursor:pointer;touch-action:manipulation}
+.roll[data-tool=pan],.roll[data-tool=pan] .n{touch-action:none}
+#notes .n.preview{background:transparent;color:var(--accent);border:1px dashed var(--accent);display:grid;place-items:center;cursor:pointer;z-index:3;min-width:28px}
+#keys .key{cursor:pointer;user-select:none}#keys .key.auditioning{background:#71618d;color:white}
+.tune-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.tune-heading b{font-size:14px}.tune-heading .sub{text-align:right;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pitchEditor{width:100%;height:auto;min-height:84px;touch-action:none;cursor:crosshair;border:1px solid var(--border);border-radius:8px;display:block}
+#pitchEditor text{font:10px Mono,monospace;fill:var(--muted);pointer-events:none}#pitchEditor[aria-disabled=true]{opacity:.5;cursor:default}
+.tune hr{border:0;border-top:1px solid var(--border);width:100%;margin:5px 0}
+.phone-bar{display:flex;overflow:hidden;height:32px;border:1px solid var(--strong);border-radius:6px;min-width:0;background:#131417}.phone-segment{display:flex;align-items:center;justify-content:center;min-width:0;white-space:nowrap;overflow:hidden;border-right:1px solid #22222b;font:11px Mono,monospace;color:#e3ddfe;background:#3d3551;user-select:none}.phone-segment:nth-child(even){background:#323b4d;color:#d9e8ff}
+#phoneTimingInputs{display:grid;gap:4px}#phoneTimingInputs label{display:grid;grid-template-columns:52px minmax(0,1fr) 42px;align-items:center;gap:6px;font:12px Mono,monospace}#phoneTimingInputs input{min-width:0;width:100%;margin:0}#phoneTimingInputs output{text-align:right;color:var(--muted)}
+.inspector-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.edit-menu{color:var(--ink);background:#1b1c20;border:1px solid var(--strong);border-radius:12px;padding:14px;width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;box-shadow:0 12px 40px #0008}
+.edit-menu::backdrop{background:#0007}.menu-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}.menu-head b,.menu-head small{display:block}.menu-head b{font-size:17px}.menu-head button{width:40px;height:40px;font-size:25px;padding:0}
+.menu-modes,.menu-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.menu-actions{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
+.edit-menu button:not(#closeEditMenu){white-space:normal;line-height:1.25;min-height:42px;font-size:13px;padding:7px 9px}.edit-menu [aria-pressed=true]{color:var(--accent);border-color:#5d4b80;background:var(--accent-dark)}.edit-menu .hint{margin-top:12px}
+@media(max-width:920px){.inspector-tabs button{font-size:12px}.editor-title b{max-width:100%;overflow:hidden;text-overflow:ellipsis}.tools{gap:0}.tools .icon-button{width:35px}.menu-modes,.menu-actions{gap:6px}.edit-menu button:not(#closeEditMenu){min-height:44px}}
+@media(max-width:360px) and (orientation:portrait){.editor-head .tools .icon-button{width:32px}.editor-title b{font-size:11px}}
+@media(orientation:landscape) and (max-height:560px) and (min-width:600px){.center .tools .icon-button{width:34px}.edit-menu{width:min(620px,calc(100% - 24px))}.menu-modes,.menu-actions{grid-template-columns:repeat(4,minmax(0,1fr))}.edit-menu button:not(#closeEditMenu){min-height:36px}.edit-menu .hint{margin-top:8px}.menu-head{margin-bottom:7px}.menu-actions{padding-top:7px;margin-top:7px}}
+#ustxDialog .label{margin-bottom:10px}#ustxDialog .row{margin-top:14px}#ustxDialog .hint{line-height:1.55}
+#notes .n.preview{min-height:0;height:calc(var(--row) - 2px);padding:0;line-height:1;font-size:15px}

@@ -1,3 +1,4 @@
+import {curveAt,manualFrames} from './editing.mjs';
 // VocaFlow: deterministic phonetic and harmonic score planner. No external song data.
 export const SR=44100,HOP=512,FRAME=HOP/SR;
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -35,11 +36,13 @@ export function packPhrase(notes,p,types,tokenMap,predicted=null){
  const add=(ph,frames,l,n)=>{if(!Object.hasOwn(tokenMap,ph))throw Error(`Модель не знает фонему ${ph}`);phones.push(ph);dur.push(frames);lang.push(l);for(let i=0;i<frames;i++)frameMeta.push(n?{note:n}:null)};
  for(const n of notes){let offset=Math.round((n.start-first)/FRAME);if(offset>cursor){add('SP',offset-cursor,0,null);segments.push({count:1,frames:offset-cursor,midi:n.midi,note:null});cursor=offset}
  const total=Math.max(n.phones.length,Math.round(n.duration/FRAME));let d=phoneFrames(n.phones,total,types);
- if(predicted){const raw=Array.from(predicted.slice(phones.length,phones.length+n.phones.length),x=>Number.isFinite(x)?Math.max(.5,x):1),sum=raw.reduce((a,b)=>a+b,0);const w=raw.map((x,i)=>.85*x/sum+.15*d[i]/total);d=w.map(x=>Math.max(1,Math.floor(x*total)));while(d.reduce((a,b)=>a+b,0)>total){const i=d.indexOf(Math.max(...d));if(d[i]<=1)break;d[i]--}while(d.reduce((a,b)=>a+b,0)<total){const i=w.indexOf(Math.max(...w));d[i]++}}
+ const manual=manualFrames(n.phoneWeights,total,n.phones.length);
+ if(manual)d=manual;
+ else if(predicted){const raw=Array.from(predicted.slice(phones.length,phones.length+n.phones.length),x=>Number.isFinite(x)?Math.max(.5,x):1),sum=raw.reduce((a,b)=>a+b,0);const w=raw.map((x,i)=>.85*x/sum+.15*d[i]/total);d=w.map(x=>Math.max(1,Math.floor(x*total)));while(d.reduce((a,b)=>a+b,0)>total){const i=d.indexOf(Math.max(...d));if(d[i]<=1)break;d[i]--}while(d.reduce((a,b)=>a+b,0)<total){const i=w.indexOf(Math.max(...w));d[i]++}}
  segments.push({count:n.phones.length,frames:total,midi:n.midi,note:n.id});for(let j=0;j<n.phones.length;j++){const ph=n.phones[j];add(ph,d[j],ph.includes('/')?({ru:11,en:3,ja:7}[ph.split('/')[0]]||0):0,n)}cursor+=total}
  add('SP',tail,0,null);segments.push({count:1,frames:tail,midi:notes.at(-1).midi,note:null});
  const n=frameMeta.length,f0=new Float32Array(n),tension=new Float32Array(n),breathiness=new Float32Array(n),gender=new Float32Array(n),velocity=new Float32Array(n).fill(1),amp=new Float32Array(n);
  for(let i=0;i<n;i++){const m=frameMeta[i]?.note;if(!m)continue;const exp={...p,...m.expression};const elapsed=(i-head)*FRAME-(m.start-first),remaining=m.duration-elapsed;let midi=m.midi;const transition=.085*clamp(exp.smooth||.5,0,1);const index=notes.indexOf(m),prior=notes[index-1];if(prior&&m.start-prior.start-prior.duration<.055&&elapsed>=0&&elapsed<transition){let w=clamp(elapsed/transition,0,1);w=w*w*(3-2*w);midi=prior.midi+(midi-prior.midi)*w}
- if(m.duration>.36){const gate=clamp((elapsed-.19)/.18,0,1)*clamp(remaining/.08,0,1);midi+=Math.sin(elapsed*2*Math.PI*5.25)*(.5*(exp.vibrato||0))*gate}midi+=Number(m.pitchOffset||0)/100;f0[i]=freq(midi);tension[i]=clamp(exp.tension||0,-.8,.8);breathiness[i]=clamp(exp.breath||0,-.8,.8);velocity[i]=clamp(exp.speed||1,.6,1.5);amp[i]=(m.gain??1)*(.8+.25*(exp.energy??.6))*(.9+.1*Math.sin(Math.PI*clamp(elapsed/m.duration,0,1)))}
+ if(m.duration>.36){const gate=clamp((elapsed-.19)/.18,0,1)*clamp(remaining/.08,0,1);midi+=Math.sin(elapsed*2*Math.PI*5.25)*(.5*(exp.vibrato||0))*gate}midi+=(Number(m.pitchOffset||0)+curveAt(m.pitchCurve,elapsed/m.duration))/100;f0[i]=freq(midi);tension[i]=clamp(exp.tension||0,-.8,.8);breathiness[i]=clamp(exp.breath||0,-.8,.8);velocity[i]=clamp(exp.speed||1,.6,1.5);amp[i]=(m.gain??1)*(.8+.25*(exp.energy??.6))*(.9+.1*Math.sin(Math.PI*clamp(elapsed/m.duration,0,1)))}
  return{phones,dur,lang,f0,tension,breathiness,gender,velocity,amp,n,first,head,tail,segments}
 }

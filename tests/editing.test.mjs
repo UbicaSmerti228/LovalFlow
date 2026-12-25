@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {cleanCurve,drawCurve,curveAt,manualFrames,axisIntent,transposeGroup,quantizeGroup,clipboardNotes,pasteNotes} from '../dist/synth/editing.mjs';
+import {defaults,FRAME,freq,packPhrase} from '../dist/synth/score.mjs';
+import {cacheKey} from '../dist/synth/engine.mjs';
+const types=JSON.parse(fs.readFileSync(new URL('../dist/synth/symbols.json',import.meta.url)));
+const tokens=JSON.parse(fs.readFileSync(new URL('../dist/synth/models/phonemes.json',import.meta.url)));
+const curve=drawCurve(null,{t:0,cents:-200},{t:1,cents:200});
+assert.equal(curveAt(curve,0),-200);assert.equal(curveAt(curve,.5),0);assert.equal(curveAt(curve,1),200);
+assert.ok(cleanCurve([NaN,999,-999]).every(x=>Number.isFinite(x)&&Math.abs(x)<=200));
+assert.deepEqual([axisIntent(100,10),axisIntent(10,100),axisIntent(100,100),axisIntent(1,2)],['x','y','both','pan']);
+for(let total=1;total<250;total++)for(let count=1;count<10;count++){const d=manualFrames(Array.from({length:count},(_,i)=>i+1),total,count);assert.equal(d.reduce((a,b)=>a+b),Math.max(count,total));assert.ok(d.every(x=>x>=1&&Number.isInteger(x)));}
+assert.equal(manualFrames([1,0],5,2),null);assert.equal(manualFrames([1],5,2),null);
+const n={id:'a',label:'ма',phones:['ru/m','ru/a'],start:0,duration:1,midi:60,gain:1,expression:{vibrato:0,smooth:0}};
+const base=packPhrase([n],defaults,types,tokens,new Float32Array([1,3,7,1])),manual=packPhrase([{...n,phoneWeights:[80,20],pitchCurve:cleanCurve(Array(33).fill(100))}],defaults,types,tokens,new Float32Array([1,3,7,1]));
+assert.equal(manual.n,base.n);assert.ok(manual.dur[1]>manual.dur[2]);assert.ok(base.dur[1]<base.dur[2]);
+assert.ok(Math.abs(manual.f0[manual.head]/base.f0[base.head]-Math.pow(2,1/12))<.00001);
+assert.notEqual(cacheKey([n],defaults),cacheKey([{...n,pitchCurve:curve}],defaults));
+assert.notEqual(cacheKey([n],defaults),cacheKey([{...n,phoneWeights:[1,3]}],defaults));
+const ns=[n,{...n,id:'b',midi:84,start:1.04},{...n,id:'c',midi:55,start:2.1}];
+assert.deepEqual(transposeGroup(ns,['a','b'],2).map(n=>n.midi),[60,84,55]);assert.deepEqual(transposeGroup(ns,['a','b'],-2).map(n=>n.midi),[58,82,55]);
+assert.equal(quantizeGroup(ns,['c'],.25)[2].start,2);assert.equal(quantizeGroup(ns,['c'],.25)[1].start,1.04);
+const clip=clipboardNotes(ns,['b','c']);let i=0;const pasted=pasteNotes(clip,3,()=>String(i++));assert.equal(pasted[0].start,3);assert.ok(Math.abs(pasted[1].start-4.06)<1e-10);assert.notEqual(pasted[0].id,'b');assert.equal(ns[1].start,1.04);
+console.log('PASS: pitch-drawing interpolation and actual F0, phone timing overrides, exact duration conservation, selection transpose, quantize, clipboard and pinch-axis boundaries.');
