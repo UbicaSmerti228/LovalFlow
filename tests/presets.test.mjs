@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {audioBytes,fetchPresets,fetchPreset,scoreSignature,canReuseRender,localPresetPlan,splicePreset} from '../dist/synth/presets.mjs';
+const a=audioBytes('data:audio/wav;base64,AQIDBA==');assert.equal(a.mime,'audio/wav');assert.deepEqual([...a.bytes],[1,2,3,4]);assert.throws(()=>audioBytes('https://example.com/song.mp3'),/формат/);
+const valid={id:'local-example',title:'Local example',project:'example.vocaflow',score:'example.ustx'};
+const list=await fetchPresets(async()=>({ok:true,json:async()=>({presets:[valid,{...valid,id:'bad',project:'https://example.com/a.vocaflow'},{...valid,id:'bad2',score:'../outside.ustx'}]})}));assert.deepEqual(list,[valid]);assert.deepEqual(await fetchPresets(async()=>({ok:false})),[]);
+const n=(id,start)=>({id,start,duration:.5,midi:60,phones:['ru/a'],label:'а',gain:1});const base={id:'voice',notes:[n('a',0),n('b',.5),n('c',4),n('d',4.5)],params:{steps:6}};const ref={ready:true,signature:scoreSignature([base])};assert.equal(canReuseRender(ref,JSON.parse(JSON.stringify([base]))),true);assert.equal(canReuseRender(ref,[{...base,notes:base.notes.map(x=>({...x,gain:.5}))}]),false);
+const changed={...base,notes:base.notes.map(x=>x.id==='b'?{...x,midi:62}:x)},plan=localPresetPlan(base,changed);assert.deepEqual(plan.notes.map(x=>x.id),['a','b']);assert.equal(plan.changed,1);assert.equal(plan.ranges.length,1);assert.ok(plan.ranges[0].end<4);
+const del=localPresetPlan(base,{...base,notes:base.notes.filter(n=>n.id!=='a'&&n.id!=='b')});assert.equal(del.notes.length,0);assert.ok(del.ranges[0].end<4);assert.equal(localPresetPlan(base,base).ranges.length,0);
+const pcm=new Float32Array(500).fill(.25),patch=new Float32Array(500).fill(.75),out=splicePreset(pcm,patch,[{start:1,end:2}],100);assert.equal(out[50],.25);assert.equal(out[150],.75);assert.equal(out[250],.25);assert.equal(out[100],.25);assert.equal(out.length,500);
+console.log('PASS template loader: same-origin manifest, cached audio validation, score fingerprint, independent changed phrases and exact untouched samples.');

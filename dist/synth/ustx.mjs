@@ -22,12 +22,12 @@ export function tempoMap(p){
  const seconds=tick=>{const t=number(tick,'position');if(t<0)throw Error('USTX: отрицательная позиция');const s=segments.findLast(x=>x.tick<=t);return s.sec+(t-s.tick)*60/(s.bpm*res)};
  return {seconds,bpm:tempos[0].bpm,changes:new Set(tempos.map(t=>t.bpm)).size>1};
 }
-function samplePitch(points,duration){
+function samplePitch(points,duration,limit=200){
  const p=points.map(a=>({x:Number(a.x??a.X),y:Number(a.y??a.Y)*10,shape:a.shape})).filter(a=>Number.isFinite(a.x)&&Number.isFinite(a.y)).sort((a,b)=>a.x-b.x);
  if(!p.length)return undefined;
- return cleanCurve(Array.from({length:CURVE_SIZE},(_,i)=>{const t=i/(CURVE_SIZE-1)*duration*1000;if(t<=p[0].x)return p[0].y;if(t>=p.at(-1).x)return p.at(-1).y;let j=p.findIndex(a=>a.x>=t);let a=p[j-1],b=p[j],f=(t-a.x)/Math.max(.0001,b.x-a.x);if(a.shape==='io')f=(1-Math.cos(Math.PI*f))/2;else if(a.shape==='i')f=1-Math.cos(Math.PI*f/2);else if(a.shape==='o')f=Math.sin(Math.PI*f/2);return a.y+(b.y-a.y)*f}));
+ return cleanCurve(Array.from({length:CURVE_SIZE},(_,i)=>{const t=i/(CURVE_SIZE-1)*duration*1000;if(t<=p[0].x)return p[0].y;if(t>=p.at(-1).x)return p.at(-1).y;let j=p.findIndex(a=>a.x>=t);let a=p[j-1],b=p[j],f=(t-a.x)/Math.max(.0001,b.x-a.x);if(a.shape==='io')f=(1-Math.cos(Math.PI*f))/2;else if(a.shape==='i')f=1-Math.cos(Math.PI*f/2);else if(a.shape==='o')f=Math.sin(Math.PI*f/2);return a.y+(b.y-a.y)*f}),limit);
 }
-export function importTrack(p,track,dict,language='auto',idFactory=()=>crypto.randomUUID()){
+export function importTrack(p,track,dict,language='auto',idFactory=()=>crypto.randomUUID(),{preserveTiming=false,preservePitch=false}={}){
  const map=tempoMap(p),source=[];for(const part of p.voice_parts.filter(q=>Number(q.track_no)===track)){if(!Array.isArray(part.notes))continue;const pos=number(part.position??0,'part.position');for(const n of part.notes){const tick=pos+number(n.position,'note.position'),end=tick+number(n.duration,'note.duration');if(end<=tick)throw Error('USTX: неположительная длительность');source.push({n,start:map.seconds(tick),duration:map.seconds(end)-map.seconds(tick)});if(source.length>2000)throw Error('USTX: максимум 2000 нот в одной партии')}}
  source.sort((a,b)=>a.start-b.start);
  const notes=[];let previous=null;
@@ -39,9 +39,9 @@ export function importTrack(p,track,dict,language='auto',idFactory=()=>crypto.ra
   else if(/^[+~\-]+$/.test(label)&&previous){const vowel=previous.phones.filter(x=>dict.types[x]==='vowel').at(-1);if(!vowel)throw Error('USTX: продолжение без гласной');phones=[vowel];lng=previous.lang}
   else {try{const u=textUnits(label,language,dict);phones=u.flatMap(q=>q.phones);lng=u[0].lang;stress=u.some(q=>q.stress)}catch(e){throw Error(`USTX: не удалось произнести «${label}». ${e.message}`)}}
   if(!phones.length||phones.some(x=>!Object.hasOwn(dict.tokens,x)))throw Error('USTX: несовместимые фонемы «'+label+'»');
-  if(duration<Math.max(.06,phones.length*FRAME))throw Error('USTX: нота «'+label+'» слишком короткая для этих фонем');
-  const pitchCurve=Array.isArray(n.pitch?.data)?samplePitch(n.pitch.data,duration):undefined;
-  const note={id:'n'+idFactory(),label,phones,start,duration,midi,gain:1,lang:lng,stress,word:notes.length,line:0,pause:0,expression:{},pitchOffset:clamp(Number(n.tuning)||0,-100,100)};if(pitchCurve)note.pitchCurve=pitchCurve;notes.push(note);previous=note;
+  if(!preserveTiming&&duration<Math.max(.06,phones.length*FRAME))throw Error('USTX: нота «'+label+'» слишком короткая для этих фонем');
+  const pitchLimit=preservePitch?1200:200;const pitchCurve=Array.isArray(n.pitch?.data)?samplePitch(n.pitch.data,duration,pitchLimit):undefined;
+  const note={id:'n'+idFactory(),label,phones,start,duration,midi,gain:1,lang:lng,stress,word:notes.length,line:0,pause:0,expression:{},pitchOffset:clamp(Number(n.tuning)||0,-100,100)};if(pitchCurve)note.pitchCurve=pitchCurve;if(preserveTiming)note.sourcePreset=true;if(preservePitch&&pitchCurve)note.pitchLimit=Math.min(1200,Math.max(200,Math.ceil(Math.max(...pitchCurve.map(Math.abs))/100)*100));notes.push(note);previous=note;
  }
  if(!notes.length)throw Error('USTX: нет совместимых нот в выбранной дорожке.');
  return {notes,bpm:clamp(map.bpm,50,220),title:String(p.name||'OpenUtau project'),changes:map.changes};

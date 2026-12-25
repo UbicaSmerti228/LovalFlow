@@ -2,17 +2,17 @@
 // gesture and note-property workflows, not its platform-specific source code.
 export const CURVE_SIZE=33;
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export function cleanCurve(values){
- return Array.from({length:CURVE_SIZE},(_,i)=>clamp(Number.isFinite(Number(values?.[i]))?Number(values[i]):0,-200,200));
+export function cleanCurve(values,limit=200){
+ return Array.from({length:CURVE_SIZE},(_,i)=>clamp(Number.isFinite(Number(values?.[i]))?Number(values[i]):0,-limit,limit));
 }
 export function curveAt(values,t){
  if(!Array.isArray(values)||values.length!==CURVE_SIZE)return 0;
  const x=clamp(t,0,1)*(CURVE_SIZE-1),i=Math.floor(x),f=x-i;
  return (Number(values[i])||0)*(1-f)+(Number(values[Math.min(i+1,CURVE_SIZE-1)])||0)*f;
 }
-export function drawCurve(values,from,to){
- const a=cleanCurve(values),i=clamp(Math.round(from.t*(CURVE_SIZE-1)),0,CURVE_SIZE-1),j=clamp(Math.round(to.t*(CURVE_SIZE-1)),0,CURVE_SIZE-1);
- for(let k=Math.min(i,j);k<=Math.max(i,j);k++){const f=i===j?1:(k-i)/(j-i);a[k]=Math.round(clamp(from.cents+(to.cents-from.cents)*f,-200,200));}
+export function drawCurve(values,from,to,limit=200){
+ const a=cleanCurve(values,limit),i=clamp(Math.round(from.t*(CURVE_SIZE-1)),0,CURVE_SIZE-1),j=clamp(Math.round(to.t*(CURVE_SIZE-1)),0,CURVE_SIZE-1);
+ for(let k=Math.min(i,j);k<=Math.max(i,j);k++){const f=i===j?1:(k-i)/(j-i);a[k]=Math.round(clamp(from.cents+(to.cents-from.cents)*f,-limit,limit));}
  return a;
 }
 export function manualFrames(weights,total,count=weights?.length){
