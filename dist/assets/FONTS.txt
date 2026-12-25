@@ -1,0 +1,3 @@
+IBM Plex Sans: SIL Open Font License 1.1, IBM Corp. https://github.com/IBM/plex
+DM Mono: SIL Open Font License 1.1, Colophon Foundry. https://github.com/googlefonts/dm-mono
+Icons: original VocaFlow UI vector symbols, designed for this application.

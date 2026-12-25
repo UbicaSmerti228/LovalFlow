@@ -1,0 +1,51 @@
+{
+  "engine": "OpenUtau-Chiaki",
+  "release": "v1.4.0",
+  "model": "CHiAKi v1.8.3",
+  "singerId": "Chiaki",
+  "type": "diffsinger",
+  "verified": true,
+  "verifiedAt": "2026-12-24T17:20:54.154508+00:00",
+  "phonemizers": [
+    "Russian",
+    "Japanese",
+    "English"
+  ],
+  "models": [
+    {
+      "name": "dsvocoder/chiaki_vocoder_2026.12.2.onnx",
+      "bytes": 56762629
+    },
+    {
+      "name": "files/acoustic.onnx",
+      "bytes": 205018663
+    },
+    {
+      "name": "files/dur.onnx",
+      "bytes": 15193643
+    },
+    {
+      "name": "files/linguistic-dur.onnx",
+      "bytes": 54572750
+    },
+    {
+      "name": "files/linguistic-pitch.onnx",
+      "bytes": 54567034
+    },
+    {
+      "name": "files/linguistic-variance.onnx",
+      "bytes": 54567034
+    },
+    {
+      "name": "files/pitch.onnx",
+      "bytes": 23680444
+    },
+    {
+      "name": "files/variance.onnx",
+      "bytes": 47383648
+    }
+  ],
+  "modelBytes": 511745845,
+  "webConnected": false,
+  "source": "https://github.com/chiakich/OpenUtau-chiaki/releases/tag/v1.4.0"
+}

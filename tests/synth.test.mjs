@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {textUnits,plan,defaults,packPhrase,groups,phoneFrames} from '../dist/synth/score.mjs';import {merge,postprocess,prepare,cacheKey} from '../dist/synth/engine.mjs';
+const root=new URL('../dist/synth/',import.meta.url),j=x=>JSON.parse(fs.readFileSync(new URL(x,root)));const d={ja:j('ja.json'),cmu:j('cmu.json'),types:j('symbols.json'),tokens:j('models/phonemes.json')};
+for(const [text,lang] of [['ма','ru'],['Приве́т, я пою.','ru'],['в тёмном лесу','ru'],['hello world','en'],['こんにちは','ja'],['Мягкий свет','ru'],['Я люблю музыку','ru']]){
+ const u=textUnits(text,lang,d);assert.ok(u.length);for(const q of u)assert.ok(q.phones.every(x=>x in d.tokens),q.phones.join(' '));
+ const p=plan(u,{...defaults,bpm:120});assert.equal(p.notes.length,u.length);assert.ok(p.notes.every((n,i)=>n.duration>=.16&&n.midi>=52&&n.midi<=76&&(i===0||n.start>=p.notes[i-1].start+p.notes[i-1].duration-.001)));
+ for(const g of groups(p.notes)){const q=prepare(g,defaults,d.types,d.tokens);assert.equal(q.phones.length,q.dur.length);assert.equal(q.dur.reduce((a,b)=>a+b),q.n);assert.equal(q.f0.length,q.n);assert.equal(q.segments.reduce((a,b)=>a+b.count,0),q.ids.length);assert.equal(q.segments.reduce((a,b)=>a+b.frames,0),q.n);const pred=new Float32Array(q.ids.length).fill(2);const q2=prepare(g,defaults,d.types,d.tokens,pred);assert.equal(q2.n,q.n);assert.equal(q2.dur.reduce((a,b)=>a+b),q2.n);}
+}
+assert.ok(textUnits('пере́ход','ru',d).some(q=>q.stress));
+assert.throws(()=>textUnits('notawordxyz','en',d),/Нет произношения/);
+assert.throws(()=>textUnits('漢字','ja',d),/Нет чтения/);
+let u=textUnits('ма','ru',d),n=plan(u,defaults).notes;const a=prepare(n,defaults,d.types,d.tokens);assert.ok(a.f0.some(x=>x>200));assert.equal(postprocess(new Float32Array(a.n*512).fill(.25),a).length,(a.n-a.head-a.tail)*512);assert.ok(merge([{start:0,samples:new Float32Array(500).fill(.2)}],n).some(x=>x>.1));assert.notEqual(cacheKey(n,defaults),cacheKey([{...n[0],midi:n[0].midi+1}],defaults));console.log('PASS: Russian, English dictionary incl. HH, Japanese kana, rhythm/chord planning, duration conservation, voice range, phrase/cache/edit constraints.');

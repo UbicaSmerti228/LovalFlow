@@ -1,0 +1,2 @@
+importScripts('dsp.js','beatfit.js');
+self.onmessage=e=>{try{const {kind,data,sr}=e.data;const result=kind==='inst'?VF.analyze(data,sr):kind==='voc'?VF.pitchFrames(data,sr):kind==='fit'?BeatFit.plan(data.clips,data.frames,data.analysis,data.mode,data.duration):null;if(!result)throw Error('Неизвестный тип задачи');postMessage({ok:true,result})}catch(err){postMessage({ok:false,error:String(err)})}};

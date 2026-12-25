@@ -29,3 +29,9 @@ Vocal: **CHiAKi (DiffSinger) v1.8.3** · Suzukaze Chiaki; Artwork: shONe. [Оф�
 ONNX Runtime Web 1.23.2 (MIT) — https://github.com/microsoft/onnxruntime; CMUdict (BSD-like) — https://github.com/cmusphinx/cmudict; MP3 encoder @breezystack/lamejs v1.2.7 (LGPL-3.0) — https://github.com/shijinyu/lamejs. Licenses are included beside their assets. Fonts: IBM Plex Sans, DM Mono (OFL).
  
 Личные ранее загруженные треки и их копии исключены из переносимой версии. Архивы моделей приобретает само приложение из официального источника.
+
+## GitHub Pages
+
+Репозиторий содержит готовое статическое приложение в `dist/`. Если включить GitHub Pages для ветки main, каталог / (root), корневой index.html направит на студию. Настройка Pages не требуется для локального запуска.
+
+Исходный код независимого модуля LAME: https://github.com/shijinyu/lamejs. Архив точной npm-поставки: https://registry.npmjs.org/@breezystack/lamejs/-/lamejs-1.2.7.tgz. Модуль не изменялся и может быть заменён пользователем. Полные тексты LGPL 3.0 и GPL 3.0 включены.
