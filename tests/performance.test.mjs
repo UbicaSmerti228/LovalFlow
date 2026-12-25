@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';
+import {ByteCache,neuralKey,phaseKey,SessionPool,modePolicy} from '../dist/synth/performance.mjs';
+import {defaults,packPhrase} from '../dist/synth/score.mjs';
+import {synthesize,prepare,postprocess,cacheKey} from '../dist/synth/engine.mjs';
+const j=x=>JSON.parse(fs.readFileSync(new URL('../dist/synth/'+x,import.meta.url)));const types=j('symbols.json'),tokenMap=j('models/phonemes.json');
+const n={id:'a',label:'ма',phones:['ru/m','ru/a'],start:0,duration:.75,midi:64,gain:1,lang:'ru',stress:true,expression:{}};
+const k=neuralKey([n],defaults);assert.equal(k,neuralKey([{...n,gain:.3,expression:{attack:.1,release:.1,energy:.5},automation:{gain:Array(33).fill(.25)}}],{...defaults,energy:.3}));assert.notEqual(k,neuralKey([{...n,midi:65}],defaults));assert.notEqual(k,neuralKey([{...n,expression:{gender:.35}}],defaults));assert.notEqual(k,neuralKey([n],{...defaults,steps:10}));
+assert.notEqual(phaseKey('f',new Float32Array([1,2])),phaseKey('f',new Float32Array([2,1])));assert.equal(phaseKey('f',new Float32Array([1,2])),phaseKey('f',[1,2]));
+const cache=new ByteCache(100,2);cache.set('a',new Uint8Array(20));cache.set('b',new Uint8Array(20));cache.get('a');cache.set('c',new Uint8Array(20));assert.ok(cache.has('a')&&cache.has('c')&&!cache.has('b'));cache.set('huge',new Uint8Array(300));assert.ok(!cache.has('huge')&&cache.bytes<=100);cache.clear();assert.equal(cache.bytes,0);
+const p=prepare([n],defaults,types,tokenMap);const wave=new Float32Array(p.n*512).fill(.2),rawCache=new Map([[k,{wave,timing:[[15,50]]}]]),metrics={};const x={...n,gain:.5};
+const a=await synthesize({notes:[x],params:defaults,types,tokenMap,rawCache,metrics,progress:()=>{},modelLoader:()=>{throw Error('raw cache should skip all models')}});
+assert.equal(metrics.raw,1);assert.equal(metrics.neural,0);const expected=postprocess(wave,prepare([x],defaults,types,tokenMap));assert.deepEqual(a.slice(0,expected.length),expected);
+let creates=0,releases=0;const pool=new SessionPool(true);const create=async()=>({release:async()=>releases++});const s1=await pool.acquire('acoustic',async()=>{creates++;return create()}),s2=await pool.acquire('acoustic',async()=>{creates++;return create()});assert.equal(creates,1);assert.equal(s1.session,s2.session);assert.ok(s2.reused);await pool.clear();assert.equal(releases,1);
+assert.deepEqual(modePolicy('auto',8,false,8,false).threads,1);assert.equal(modePolicy('auto',8,false,8,true).threads,4);assert.equal(modePolicy('safe',8,false,8,true).retain,false);assert.equal(modePolicy('auto',4,true,8,false).retain,false);
+console.log('PASS performance: exact score keys, raw PCM gain/curve reuse without ONNX, size-bounded LRU, session reuse/release, adaptive memory and threads.');
