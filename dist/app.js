@@ -10,7 +10,7 @@ const time=()=>inst||voc?Math.max(.05,inst?.duration||0,voc?.duration||0,...clip
 const phraseCount=n=>n+' '+(n%100>=11&&n%100<=14?'фраз':n%10===1?'фраза':n%10>=2&&n%10<=4?'фразы':'фраз');
 const fmt=x=>{const t=Math.max(0,Math.round(x*10));return String(Math.floor(t/600)).padStart(2,'0')+':'+String(Math.floor(t/10)%60).padStart(2,'0')+'.'+t%10};
 function setClock(n){const t=fmt(n);$('clock').textContent=t;$('quickClock').textContent=t}
-function syncQuickPlayback(){$('quickPlay').innerHTML=icon(playing?'pause':'play')+'<span>'+(playing?'Пауза':'Слушать')+'</span>';$('quickPlay').setAttribute('aria-label',playing?'Пауза':'Воспроизвести');$('quickTerpiPlay').innerHTML=icon(playing?'pause':'play')+(playing?' Пауза':' Слушать');$('quickTerpiPlay').setAttribute('aria-label',playing?'Пауза':'Прослушать ТЕРПИ')}
+function syncQuickPlayback(){$('quickPlay').innerHTML=icon(playing?'pause':'play')+'<span>'+(playing?'Пауза':'Слушать')+'</span>';$('quickPlay').setAttribute('aria-label',playing?'Пауза':'Воспроизвести')}
 function context(){if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)({sampleRate:SR});return ac}
 function ch(b){return Array.from({length:Math.min(2,b.numberOfChannels)},(_,i)=>b.getChannelData(i))}
 function copy(b){return b?ch(b).map(x=>x.slice()):null}
@@ -153,7 +153,7 @@ $('voiceSearch').oninput=renderVoices;$('voiceLang').onchange=renderVoices;
 for(const b of document.querySelectorAll('.filter-tabs button'))b.onclick=()=>{voiceKind=b.dataset.kind;document.querySelectorAll('.filter-tabs button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));renderVoices()};
 
 function updateQuickUI(){
- const count=Number(!!inst)+Number(!!voc),ready=fitReady();$('quickTerpi').disabled=busy;$('terpiRegister').disabled=busy;$('quickTerpiPlay').hidden=!(inst&&voc&&$('instName').textContent.startsWith('ТЕРПИ')&&$('vocName').textContent.startsWith('ТЕРПИ'));$('quickTerpiPlay').disabled=busy;$('quickStyle').disabled=busy||!voc;$('quickStyle').value=$('preset').value;
+ const count=Number(!!inst)+Number(!!voc),ready=fitReady();$('quickStyle').disabled=busy||!voc;$('quickStyle').value=$('preset').value;
  $('quickProgressText').textContent=count+' из 2 дорожек';$('quickProgressFill').style.width=count*50+'%';
  $('quickStepInst').classList.toggle('is-done',!!inst);$('quickStepVoc').classList.toggle('is-done',!!voc);
  $('quickStepFit').classList.toggle('is-ready',ready);
@@ -177,11 +177,4 @@ $('quickMode').onchange=()=>{$('fitMode').value=$('quickMode').value;$('fitMode'
 for(const [a,b] of [['quickFit','fitAnalyze'],['quickA','fitA'],['quickB','fitB'],['quickApply','fitApply'],['quickCancel','fitCancel'],['quickUndo','undo'],['quickPlay','play'],['quickStop','stop'],['quickMix','exportMix'],['quickVocal','exportVocal'],['quickMidi','exportMidi']])$(a).onclick=()=>$(b).click();
 
 $('quickStyle').onchange=()=>{$('preset').value=$('quickStyle').value;$('preset').onchange();msg('Обработка вокала изменена')};
-const coverVariants={expressive:{project:'terpi_expressive.vocaflow',score:'terpi_chiaki_expressive.ustx'},smooth:{project:'terpi_smooth.vocaflow',score:'terpi_chiaki_smooth.ustx'},rebuilt:{project:'terpi_rebuilt.vocaflow',score:'terpi_chiaki_rebuilt.ustx'},master:{project:'terpi_master.vocaflow',score:'terpi_chiaki_master.ustx'},exact:{project:'terpi_exact.vocaflow',score:'terpi_chiaki_exact.ustx'},phrase:{project:'terpi_phrase.vocaflow',score:'terpi_chiaki_polished.ustx'},polished:{project:'terpi_polished.vocaflow',score:'terpi_chiaki_polished.ustx'},high:{project:'terpi_high.vocaflow',score:'terpi_chiaki_high.ustx'},original:{project:'terpi.vocaflow',score:'terpi_chiaki.ustx'}};
-const currentCover=()=>coverVariants[$('terpiRegister').value]||coverVariants.expressive;
-$('terpiRegister').onchange=()=>{const v=currentCover();$('terpiUstx').href='projects/'+v.score;$('terpiUstx').download=v.score;msg('Нажми «Открыть трек», чтобы загрузить выбранную версию')};
-$('quickTerpi').onclick=async()=>{if(busy)return;if((inst||voc)&&!confirm('Открыть «ТЕРПИ» вместо текущего проекта? Несохранённые изменения пропадут.'))return;$('quickTerpi').disabled=true;msg('Загрузка проекта «ТЕРПИ»…');try{const r=await fetch('projects/'+currentCover().project);if(!r.ok)throw Error('Не удалось загрузить проект');await openProjectFile(new File([await r.blob()],'ТЕРПИ.vocaflow',{type:'application/json'}))}catch(e){msg(e.message)}finally{updateQuickUI()}};
-
-$('quickTerpiPlay').onclick=()=> $('play').click();
-
 fetch('assets/chiaki/verification.json').then(r=>{if(!r.ok)throw Error('metadata');return r.json()}).then(v=>{$('engineModelCount').textContent=v.models.length+' файлов ONNX · '+Math.round(v.modelBytes/1024/1024)+' МБ';$('enginePhonemizers').textContent=v.phonemizers.join(' / ')+' · фонемизаторы обнаружены'}).catch(()=>{$('engineModelCount').textContent='Локальный банк проверен';$('enginePhonemizers').textContent='Метаданные недоступны'});
