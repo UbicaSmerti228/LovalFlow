@@ -341,7 +341,7 @@ export async function synthesize({
   for (const t of parts) {
     if (t.notes.some((n) => !(n.duration > 0) || n.start < 0 || !Number.isFinite(n.midi)))
       throw Error('Неверные параметры нот');
-    const gs = groups(t.notes),
+    const gs = groups(t.notes, undefined, t.params),
       out = [];
     results.set(t.id, out);
     for (const g of gs) {

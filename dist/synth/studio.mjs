@@ -2,7 +2,7 @@ import { setupDiction } from './diction.mjs';
 import { playGuide } from './preview.mjs';
 import { saveBacking, readBacking, clearBacking } from './instrument.mjs';
 import { loadAccents } from './accent.mjs';
-import { SR, FRAME, freq, name, clamp, defaults, presets, textUnits, plan, groups, phoneFrames } from './score.mjs';
+import { SR, FRAME, freq, name, clamp, defaults, presets, textUnits, plan, articulation, phoneFrames } from './score.mjs';
 import {
   CURVE_SIZE,
   cleanCurve,
@@ -366,6 +366,7 @@ function buttons() {
   document.body.dataset.busy = String(busy);
   $('presetPartialBox').hidden = !presetBase || !tracks.some((t) => t.id === presetBase.id);
   $('presetPartial').disabled = busy;
+  $('articulation').disabled = busy;
   $('bankFile').disabled = busy;
   $('musicFile').disabled = busy;
   $('projectHub').disabled = busy;
@@ -391,7 +392,9 @@ function buttons() {
   $('listen').options[1].textContent = !voc && playable ? 'Мелодия' : 'Вокал';
   $('listen').options[2].disabled = !inst;
   if (!inst && $('listen').value === 'instrumental') $('listen').value = 'mix';
-  $('synthesize').querySelector('span').textContent = voc ? 'Обновить' : 'Синтез';
+  const rebuild = voc && presetBase && !$('presetPartial').checked;
+  $('synthesize').querySelector('span').textContent = rebuild ? 'Перепеть' : voc ? 'Обновить' : 'Синтез';
+  $('synthesize').title = rebuild ? 'Заново спеть всю партию с выбранными переходами' : 'Синтезировать вокал';
   $('guideHint').hidden = !!voc || !playable || busy;
   $('guideHint').textContent = !bankFile && !voiceUsed ? 'Первый синтез ≈384 МБ' : 'Ноты без вокала';
   $('exportVocal').disabled = !voc || busy;
@@ -437,7 +440,20 @@ for (const [id, label, min, max, step] of sliderDef) {
     dirty();
   };
 }
+$('presetPartial').onchange = buttons;
+$('articulation').onchange = () => {
+  remember();
+  if ($('articulation').value === 'flow') params.articulation = 'flow';
+  else delete params.articulation;
+  syncSliders();
+  dirty();
+  stage('Переходы изменены', 'Нажмите «Синтез», чтобы услышать новую версию дорожки.');
+};
 function syncSliders() {
+  $('articulation').value = articulation(params);
+  $('articulationHint').textContent = articulation(params) === 'classic'
+    ? 'Голос переходит к новой ноте в начале слога. Учитываются и нарисованные кривые.'
+    : 'Переход начинается до границы нот. Ноты с ручными кривыми звучат без сглаживания.';
   $('autoBreath').checked = !!params.autoBreath;
   for (const [id] of sliderDef) {
     $('param-' + id).value = params[id];
@@ -2159,7 +2175,10 @@ $('synthesize').onclick = () => {
     stage('Ноты пересекаются', 'Разведите ноты внутри одной дорожки перед синтезом.', 'error');
     return;
   }
-  const base = presetBase && $('presetPartial').checked && parts.find((t) => t.id === presetBase.id);
+  const source = presetBase && parts.find((t) => t.id === presetBase.id);
+  // Never splice two different timing profiles into the same take.
+  const base = source && $('presetPartial').checked &&
+    articulation(source.params) === articulation(presetBase.params) && source;
   const plan = base ? localPresetPlan(presetBase, base) : null;
   const { ready, keys, pending, savedTimings } = keepStems(parts, base?.id);
   parts = pending;
@@ -2192,6 +2211,13 @@ $('synthesize').onclick = () => {
         stemCache.set(q.id, { buffer: b, key: keys.get(q.id), times });
       }
       next.set(q.id, b);
+    }
+    if (source && !base) {
+      // Only replace the imported take after a successful complete render.
+      // Otherwise saving can silently bring back the original audio.
+      presetBase = null;
+      presetRendered = null;
+      if (presetRef) presetRef.ready = false;
     }
     renderedTracks = next;
     voc = next.values().next().value || null;
@@ -2973,7 +2999,10 @@ $('saveProject').onclick = async () => {
           reader.readAsDataURL(blob);
         });
       }
-      s.cachedVocal = { track: target, signature, audio, original };
+      const profile = presetBase?.id === target
+        ? presetBase.profile
+        : articulation(tracks.find(t => t.id === target)?.params);
+      s.cachedVocal = { track: target, signature, audio, original, profile };
       s.presetAnalysis = analysis;
     }
     dl(projectTitle + '.vocaflow', new Blob([JSON.stringify(s)], { type: 'application/json' }));
@@ -3030,7 +3059,8 @@ $('projectFile').onchange = async (e) => {
       const uri = data.cachedVocal.audio,
         raw = audioBytes(uri),
         b = await toEngineRate(await getCtx().decodeAudioData(raw.bytes.buffer.slice(0)));
-      attachReadyVocal(b, uri, data.cachedVocal.track, data.cachedVocal.original !== false && presetRef?.ready);
+      attachReadyVocal(b, uri, data.cachedVocal.track,
+        data.cachedVocal.original !== false && !!presetRef?.ready, data.cachedVocal.profile);
       ready = true;
     }
     drawRoll();
@@ -3166,11 +3196,13 @@ function attachInstrument(buffer, file, storedAnalysis) {
       .map((h) => h.name)
       .join(' · ') || 'Аккорды не определены';
 }
-function attachReadyVocal(buffer, uri, id, original = true) {
+function attachReadyVocal(buffer, uri, id, original = true, profile = null) {
   const t = tracks.find((q) => q.id === id);
   if (!t) throw Error('Дорожка рендера не найдена');
-  presetBase = { id, notes: copy(t.notes), params: copy(t.params), buffer };
-  $('presetPartial').checked = true;
+  presetBase = { id, notes: copy(t.notes), params: copy(t.params), buffer, profile };
+  // Older exports lack a profile. Preserve their audio for playback, but
+  // a deliberate re-render must not silently return an unknown cached take.
+  $('presetPartial').checked = original || profile === articulation(t.params);
   renderedTracks.clear();
   renderedTracks.set(id, buffer);
   voc = buffer;
@@ -3382,7 +3414,9 @@ $('ustxImport').onclick = async () => {
           .join(' '),
         lang
       ),
-      result = mod.importTrack(p, Number($('ustxTrack').value), d, lang);
+      result = mod.importTrack(p, Number($('ustxTrack').value), d, lang, undefined,
+        format === 'OpenUtau' ? { preserveTiming: true, preservePitch: true } : {});
+    if (result.notes.some(n => n.duration < 0.025)) throw Error('Есть ноты короче 25 мс. Увеличьте их длительность в исходной партии.');
     clearAudio();
     $('fileName').textContent = 'Загрузить аудио';
     $('musicDuration').textContent = '0:00';

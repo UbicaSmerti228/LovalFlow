@@ -468,7 +468,12 @@ export function plan(units, opts = {}) {
   };
 }
 // Render groups have exact timeline positions. Split on rests or at a bounded phrase boundary.
-export function groups(notes, maxSeconds = 3.5) {
+// Absence of a profile means the original 0.22 performance. Don't add a key
+// to defaults: opening a saved project must preserve its score signature.
+export const articulation = (params) => params?.articulation === 'flow' ? 'flow' : 'classic';
+
+export function groups(notes, maxSeconds = 3.5, params) {
+  const flow = articulation(params) === 'flow';
   const sorted = notes.slice().sort((a, b) => a.start - b.start),
     res = [];
   for (let start = 0; start < sorted.length; ) {
@@ -481,7 +486,7 @@ export function groups(notes, maxSeconds = 3.5) {
       if (gap > 0.24) break;
       // Prefer a rest or the end of a word near the limit, even in fast passages.
       if (
-        prev.start + prev.duration - sorted[start].start >= maxSeconds * 0.65 &&
+        flow && prev.start + prev.duration - sorted[start].start >= maxSeconds * 0.65 &&
         (gap > 0.025 || prev.pause || prev.word !== next.word)
       )
         boundary = end;
@@ -513,6 +518,7 @@ export function phoneFrames(phones, total, types) {
   return d;
 }
 export function packPhrase(notes, p, types, tokenMap, predicted = null, timingOnly = false) {
+  const flow = articulation(p) === 'flow';
   const first = notes[0].start,
     head = 10,
     tail = 12;
@@ -534,11 +540,14 @@ export function packPhrase(notes, p, types, tokenMap, predicted = null, timingOn
       segments.push({ count: 1, frames: offset - cursor, midi: n.midi, note: null });
       cursor = offset;
     }
-    const total = Math.max(n.phones.length, Math.round((n.start - first + n.duration) / FRAME) - cursor);
+    // 0.22 rounds each note independently and inserts silence only when
+    // the next onset lies ahead of the accumulated frame cursor.
+    const frames = flow ? Math.round((n.start - first + n.duration) / FRAME) - cursor : Math.round(n.duration / FRAME);
+    const total = Math.max(n.phones.length, frames);
     let d = timingOnly ? null : phoneFrames(n.phones, total, types);
     const manual = timingOnly ? null : manualFrames(n.phoneWeights, total, n.phones.length);
     if (manual) d = manual;
-    else if (predicted) {
+    else if (!timingOnly && predicted && predicted.length >= phones.length + n.phones.length) {
       const raw = takeDurationWeights(
           n,
           Array.from(predicted.slice(phones.length, phones.length + n.phones.length), (x) =>
@@ -559,7 +568,7 @@ export function packPhrase(notes, p, types, tokenMap, predicted = null, timingOn
         d[i]++;
       }
     }
-    if (!timingOnly && !manual && n.lang === 'ru' && n.phones.length > 1) {
+    if (flow && !timingOnly && !manual && n.lang === 'ru' && n.phones.length > 1) {
       const nucleus = n.phones.findLastIndex((ph) => types[ph] === 'vowel');
       if (nucleus >= 0)
         for (let k = nucleus + 1; k < d.length; k++) {
@@ -599,6 +608,7 @@ export function packPhrase(notes, p, types, tokenMap, predicted = null, timingOn
     frame += seg.frames;
   }
   for (const m of notes) {
+    const prior = notes[idx - 1];
     const exp = profiles[idx],
       start = starts[idx],
       count = counts[idx++];
@@ -608,27 +618,38 @@ export function packPhrase(notes, p, types, tokenMap, predicted = null, timingOn
       scoop = Number(exp.scoop) || 0;
     const atk = Math.max(0, Number(exp.attack) || 0),
       rel = Math.max(0, Number(exp.release) || 0);
-    const level = (m.gain ?? 1) * (0.8 + 0.25 * (exp.energy ?? 0.6)),
+    const transition = !flow && prior && m.start - prior.start - prior.duration < 0.055
+      ? 0.085 * clamp(exp.smooth ?? 0.5, 0, 1)
+      : 0;
+    const gain = m.gain ?? 1,
+      energy = 0.8 + 0.25 * (exp.energy ?? 0.6),
       tone = m.midi + Number(m.pitchOffset || 0) / 100;
-    const constant = !m.take && !scoop && !vibrato && !m.pitchCurve;
+    const constant = !transition && !m.take && !scoop && !vibrato && !m.pitchCurve;
     const hz = constant ? freq(tone) : 0;
     const g = clamp(Number(exp.gender) || 0, -0.55, 0.55),
       speed = clamp(exp.speed || 1, 0.6, 1.5);
     for (let j = 0; j < count; j++) {
       const i = start + j,
-        t = j / count,
-        elapsed = t * m.duration,
+        elapsed = flow ? (j / count) * m.duration : (i - head) * FRAME - (m.start - first),
+        t = flow ? j / count : elapsed / m.duration,
         remaining = m.duration - elapsed;
       if (!m.unvoiced) {
-        let midi = tone;
+        let midi = m.midi;
         if (!constant) {
+          // Original onset glide precedes both pitch tuning and the user curve.
+          if (elapsed >= 0 && elapsed < transition) {
+            const x = elapsed / transition;
+            midi = prior.midi + (m.midi - prior.midi) * (x * x * (3 - 2 * x));
+          }
+          if (flow) midi = tone;
           if (vibrato && m.duration > 0.25 && elapsed > delay) {
             const gate = clamp((elapsed - delay) / 0.18, 0, 1) * clamp(remaining / 0.08, 0, 1);
             midi += Math.sin(elapsed * 2 * Math.PI * rate) * vibrato * gate;
           }
           if (m.take) midi += takePitch(m, t);
-          if (scoop) midi += scoop * Math.exp(-elapsed / 0.06);
-          if (m.pitchCurve) midi += curveAt(m.pitchCurve, t) / 100;
+          if (scoop) midi += scoop * Math.exp(-Math.max(0, elapsed) / 0.06);
+          if (!flow) midi += (Number(m.pitchOffset || 0) + curveAt(m.pitchCurve, t)) / 100;
+          else if (m.pitchCurve) midi += curveAt(m.pitchCurve, t) / 100;
         }
         f0[i] = constant ? hz : freq(midi);
       }
@@ -637,12 +658,12 @@ export function packPhrase(notes, p, types, tokenMap, predicted = null, timingOn
       gender[i] = g;
       velocity[i] = speed;
       const gate = (atk ? clamp(elapsed / atk, 0, 1) : 1) * (rel ? clamp(remaining / rel, 0, 1) : 1);
-      amp[i] = level * automate(m, 'gain', t, 1) * (0.9 + 0.1 * Math.sin(Math.PI * t)) * gate;
+      amp[i] = gain * automate(m, 'gain', t, 1) * energy * (0.9 + 0.1 * Math.sin(Math.PI * clamp(t, 0, 1))) * gate;
     }
   }
   // Join both sides of a voiced boundary in semitone space. Leave hand-drawn
   // curves, rests, AP breaths and explicit zero smoothing alone.
-  for (let j = 1; j < notes.length; j++) {
+  for (let j = 1; flow && j < notes.length; j++) {
     const a = notes[j - 1],
       b = notes[j],
       at = starts[j];

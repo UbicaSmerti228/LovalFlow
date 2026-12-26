@@ -100,8 +100,8 @@ export function localPresetPlan(base, current) {
   }
   for (const id of byId.keys()) changed.add(id);
   if (!changed.size) return { ranges: [], notes: [], changed: 0, full };
-  const a = intervals(groups(old)),
-    b = intervals(groups(next));
+  const a = intervals(groups(old, undefined, base.params)),
+    b = intervals(groups(next, undefined, current.params));
   // Sorted overlap components avoid repeated quadratic scans. Half-open edits
   // stay within phrase bounds — no padding over an untouched consonant.
   const sorted = [...a, ...b].sort((x, y) => x.start - y.start),

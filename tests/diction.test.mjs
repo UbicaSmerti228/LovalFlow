@@ -98,7 +98,7 @@ for (const analysis of [null, { beats: [0, 0.29, 0.55, 0.88] }]) {
 }
 const first = { ...units('ма')[0], start: 0, duration: 0.25, id: 1, midi: 60 },
   second = { ...first, start: 0.25, id: 2, midi: 66 };
-const pack = (a, b, smooth = 1) => packPhrase([a, b], { ...defaults, smooth, vibrato: 0 }, d.types, d.tokens);
+const pack = (a, b, smooth = 1) => packPhrase([a, b], { ...defaults, articulation: 'flow', smooth, vibrato: 0 }, d.types, d.tokens);
 const p = pack(first, second),
   at = p.head + p.segments[1].frames;
 assert(p.f0[at - 1] > freq(60) && p.f0[at] < freq(66));
@@ -109,7 +109,7 @@ assert.equal(pack(first, { ...second, unvoiced: true }).f0[at], 0);
 const spaced = pack(first, { ...second, start: 0.37 });
 assert(spaced.f0.slice(at, at + 7).every((x) => x === 0));
 const many = Array.from({ length: 15 }, (_, i) => ({ ...first, id: i, start: i * 0.25, word: i >> 1 }));
-const q = packPhrase(many, defaults, d.types, d.tokens);
+const q = packPhrase(many, { ...defaults, articulation: 'flow' }, d.types, d.tokens);
 assert.equal(q.n - q.head - q.tail, Math.round(3.75 / FRAME));
 const base = { notes: many, params: defaults },
   edit = structuredClone(base);
