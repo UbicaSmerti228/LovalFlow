@@ -95,6 +95,14 @@ export function accentOf(raw) {
     };
   const hint = hints.get(word);
   if (hint !== undefined && vowels[hint] != null) return { word, pos: vowels[hint], source: 'hint' };
+  // An ambiguous adjective in -ее can also be a comparative. Prefer
+  // the stem stress of the corresponding -ий adjective as a suggestion.
+  // Keep the dotted underline so the singer can choose the other reading.
+  if (word.endsWith('ее')) {
+    const stem = word.slice(0, -2);
+    const base = lookup(stem + 'ий');
+    if (base && base.pos < stem.length) return { word, pos: base.pos, source: 'guess' };
+  }
   const last = /(?:[аиыеяоу]ть(?:ся)?|[еи]шь|[аея]ла)$/.test(word);
   const fromEnd = last && !word.endsWith('ся') ? 1 : 2;
   return { word, pos: vowels.at(-fromEnd), source: 'guess' };

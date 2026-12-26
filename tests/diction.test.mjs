@@ -28,6 +28,12 @@ for (const expected of 'пробужде́ние терпи́ старе́ть �
 }
 assert.equal(accentOf('пробуждение').source, 'dictionary');
 assert.equal(accentOf('поет').word, 'поёт');
+assert.equal(accentOf('синее').pos, 1);
+assert.equal(accentOf('синее').source, 'guess');
+assert.equal(accentOf('летнее').pos, 1);
+assert.equal(accentOf('сине́е').pos, 3);
+assert.equal(accentOf('сильнее').pos, 5);
+assert.deepEqual(units('синее небо').map((u) => u.stress), [true, false, false, true, false]);
 for (const word of [
   'смотри',
   'смех',
